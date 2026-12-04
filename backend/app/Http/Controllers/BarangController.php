@@ -6,6 +6,7 @@ use App\Models\Barang;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 
 class BarangController extends Controller
 {
@@ -51,6 +52,13 @@ class BarangController extends Controller
         ]);
 
         $barang = Barang::create($data);
+
+        Log::info('barang.dibuat', [
+            'user_id'   => $request->user()->id,
+            'aksi'      => 'menyimpan barang baru',
+            'barang_id' => $barang->id,
+            'alasan'    => 'permintaan POST /api/barang lolos validasi',
+        ]);
 
         return response()->json([
             'message' => 'Barang berhasil ditambahkan.',

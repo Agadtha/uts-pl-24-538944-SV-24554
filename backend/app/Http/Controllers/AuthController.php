@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -19,6 +20,11 @@ class AuthController extends Controller
         $user = User::where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            Log::warning('auth.login_gagal', [
+                'aksi'   => 'login',
+                'alasan' => $user ? 'password tidak cocok' : 'akun tidak ditemukan',
+            ]);
+
             return response()->json(['message' => 'Email atau password salah.'], 401);
         }
 
