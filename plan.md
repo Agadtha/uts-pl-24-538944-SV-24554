@@ -26,6 +26,11 @@ Dokumen acuan: `PRD.md` (acceptance criteria AC-1 sampai AC-8), `erd.md`
 - Relasi `Barang::mutasi()` dan `MutasiStok::barang()`, `MutasiStok::user()`.
 - `APP_TIMEZONE` dibaca dari environment di `config/app.php`, dan diisi
   `Asia/Jakarta` di `docker-compose.yml`.
+- Memasang ekstensi PHP `intl` di `backend/Dockerfile`, karena
+  `php artisan db:table` membutuhkannya.
+- Mengganti tes koneksi di `backend/docker-entrypoint.sh` dari `artisan db:show`
+  ke PDO, supaya skrip tunggu tidak ikut gagal ketika `intl` belum ada.
+
 
 **Selesai jika**
 ```bash
@@ -36,9 +41,12 @@ php artisan tinker --execute="echo json_encode(Schema::getColumnListing('mutasi_
 - `migrate:fresh` berhasil tanpa error.
 - Daftar kolom berisi: `id, barang_id, user_id, tipe, jumlah, stok_sesudah,
   tanggal, urutan, catatan, created_at, updated_at`.
-- Menyisipkan dua baris dengan `(tipe, tanggal, urutan)` yang sama ditolak
-  database (unique).
-- Menyisipkan baris dengan `barang_id` yang tidak ada ditolak database (foreign key).
+- `docker compose up -d --build` menghasilkan `db` dan `backend` berstatus `(healthy)`.
+- `docker compose exec backend php artisan db:table mutasi_stok` menampilkan
+  semua kolom di `erd.md`, indeks unik `(tipe, tanggal, urutan)`, dan dua foreign key.
+- Lewat tinker, menyisipkan dua baris dengan `(tipe, tanggal, urutan)` sama
+  ditolak (`Duplicate entry`), dan `barang_id` yang tidak ada ditolak
+  (`foreign key constraint fails`).
 
 **Gagal jika:** migrasi error, kolom tidak lengkap, atau dua baris kembar
 berhasil disisipkan.
