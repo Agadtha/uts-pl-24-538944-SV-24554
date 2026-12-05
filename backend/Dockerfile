@@ -5,7 +5,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 
 
 RUN apk add --no-cache unzip \
- && install-php-extensions pdo_mysql
+ && install-php-extensions pdo_mysql intl
 
 COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
 

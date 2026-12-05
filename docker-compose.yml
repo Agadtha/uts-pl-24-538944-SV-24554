@@ -37,6 +37,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?Isi APP_KEY di file .env (php artisan key:generate --show)}
+      APP_TIMEZONE: Asia/Jakarta
       APP_URL: http://localhost:8080
       LOG_CHANNEL: stdout
       LOG_LEVEL: info
