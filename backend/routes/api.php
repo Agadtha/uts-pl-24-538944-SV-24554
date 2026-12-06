@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarangController;
+use App\Http\Controllers\MutasiStokController;
 use Illuminate\Support\Facades\Route;
 
 // Satu-satunya endpoint publik
@@ -13,4 +14,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
 
     Route::apiResource('barang', BarangController::class);
+    Route::post('/barang/{barang}/mutasi', [MutasiStokController::class, 'store']);
 });
