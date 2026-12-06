@@ -130,6 +130,71 @@ async function remove(item) {
     loadError.value = e.response?.data?.message || 'Barang gagal dihapus.'
   }
 }
+
+// ---- Mutasi stok (barang masuk / keluar) ----
+const mutasiDrawer = ref(false)
+const mutasiBarang = ref(null)
+const mutasiForm = reactive({ tipe: 'keluar', jumlah: 1, catatan: '' })
+const mutasiErrors = ref({})
+const mutasiFormError = ref('')
+const mutasiNotice = ref('')
+const mutasiSaving = ref(false)
+const riwayat = ref([])
+const riwayatLoading = ref(false)
+const riwayatError = ref('')
+
+const tanggalIndo = (t) =>
+  new Date(`${t}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+
+async function loadRiwayat() {
+  riwayatLoading.value = true
+  riwayatError.value = ''
+  try {
+    const { data } = await http.get(`/barang/${mutasiBarang.value.id}/mutasi`)
+    riwayat.value = data.data
+  } catch (e) {
+    riwayatError.value = e.response?.data?.message || 'Riwayat mutasi gagal dimuat.'
+  } finally {
+    riwayatLoading.value = false
+  }
+}
+
+function openMutasi(item) {
+  mutasiBarang.value = item
+  Object.assign(mutasiForm, { tipe: 'keluar', jumlah: 1, catatan: '' })
+  mutasiErrors.value = {}
+  mutasiFormError.value = ''
+  mutasiNotice.value = ''
+  riwayat.value = []
+  mutasiDrawer.value = true
+  loadRiwayat()
+}
+
+async function saveMutasi() {
+  mutasiSaving.value = true
+  mutasiErrors.value = {}
+  mutasiFormError.value = ''
+  mutasiNotice.value = ''
+  try {
+    const { data } = await http.post(`/barang/${mutasiBarang.value.id}/mutasi`, {
+      tipe: mutasiForm.tipe,
+      jumlah: Number(mutasiForm.jumlah),
+      catatan: mutasiForm.catatan || null,
+    })
+    mutasiNotice.value = `${data.data.kode_mutasi} tercatat. Stok sekarang ${data.data.stok_sesudah}.`
+    mutasiBarang.value = { ...mutasiBarang.value, stok: data.data.stok_sesudah }
+    Object.assign(mutasiForm, { jumlah: 1, catatan: '' })
+    await Promise.all([load(meta.value.current_page), loadRiwayat()])
+  } catch (e) {
+    if (e.response?.status === 422) {
+      mutasiErrors.value = e.response.data.errors
+    } else {
+      mutasiFormError.value = e.response?.data?.message || 'Mutasi gagal dicatat.'
+    }
+  } finally {
+    mutasiSaving.value = false
+  }
+}
 </script>
 
 <template>
@@ -183,6 +248,7 @@ async function remove(item) {
             <td class="num">{{ rupiah(item.harga) }}</td>
             <td>{{ item.lokasi_rak || '-' }}</td>
             <td class="row-actions">
+              <button class="btn ghost" @click="openMutasi(item)">Mutasi</button>
               <button class="btn ghost" @click="openEdit(item)">Ubah</button>
               <button class="btn danger" @click="remove(item)">Hapus</button>
             </td>
@@ -221,6 +287,58 @@ async function remove(item) {
             <button class="btn primary" :disabled="saving">{{ saving ? 'Menyimpan...' : 'Simpan' }}</button>
           </div>
         </form>
+      </aside>
+    </div>
+    <div v-if="mutasiDrawer" class="backdrop" @click.self="mutasiDrawer = false">
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="Mutasi stok">
+        <h2>Mutasi stok</h2>
+        <p class="muted">{{ mutasiBarang.kode_barang }} - {{ mutasiBarang.nama }}</p>
+        <p class="stok-now">Stok saat ini: <strong>{{ mutasiBarang.stok }} {{ mutasiBarang.satuan }}</strong></p>
+
+        <form @submit.prevent="saveMutasi" novalidate>
+          <p v-if="mutasiNotice" class="notice" role="status">{{ mutasiNotice }}</p>
+          <p v-if="mutasiFormError" class="alert" role="alert">{{ mutasiFormError }}</p>
+
+          <label for="m-tipe">Jenis mutasi</label>
+          <select id="m-tipe" v-model="mutasiForm.tipe" @change="mutasiErrors.tipe = null">
+            <option value="keluar">Barang keluar</option>
+            <option value="masuk">Barang masuk</option>
+          </select>
+          <p v-if="mutasiErrors.tipe" class="err">{{ mutasiErrors.tipe[0] }}</p>
+
+          <label for="m-jumlah">Jumlah</label>
+          <input id="m-jumlah" v-model="mutasiForm.jumlah" type="number" min="1" @input="mutasiErrors.jumlah = null" />
+          <p v-if="mutasiErrors.jumlah" class="err">{{ mutasiErrors.jumlah[0] }}</p>
+
+          <label for="m-catatan">Catatan (opsional)</label>
+          <input id="m-catatan" v-model="mutasiForm.catatan" type="text" maxlength="255" @input="mutasiErrors.catatan = null" />
+          <p v-if="mutasiErrors.catatan" class="err">{{ mutasiErrors.catatan[0] }}</p>
+
+          <div class="drawer-actions">
+            <button type="button" class="btn ghost" @click="mutasiDrawer = false">Tutup</button>
+            <button class="btn primary" :disabled="mutasiSaving">{{ mutasiSaving ? 'Menyimpan...' : 'Catat mutasi' }}</button>
+          </div>
+        </form>
+
+        <h3 class="riwayat-title">Riwayat mutasi</h3>
+        <p v-if="riwayatError" class="alert" role="alert">{{ riwayatError }}</p>
+        <p v-else-if="riwayatLoading && !riwayat.length" class="muted">Memuat riwayat...</p>
+        <p v-else-if="!riwayat.length" class="muted">Belum ada mutasi untuk barang ini.</p>
+        <div v-else class="riwayat">
+          <table>
+            <thead>
+              <tr><th>Kode</th><th class="num">Jumlah</th><th class="num">Stok akhir</th><th>Tanggal</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in riwayat" :key="r.id">
+                <td class="kode">{{ r.kode_mutasi }}</td>
+                <td class="num">{{ r.tipe === 'masuk' ? '+' : '-' }}{{ r.jumlah }}</td>
+                <td class="num">{{ r.stok_sesudah }}</td>
+                <td>{{ tanggalIndo(r.tanggal) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </aside>
     </div>
   </main>
