@@ -45,6 +45,18 @@ class MutasiStokController extends Controller
         ], 201);
     }
 
+        // GET /api/barang/{barang}/mutasi
+    public function index(Barang $barang): JsonResponse
+    {
+        // Terbaru lebih dulu. id dipakai sebagai pemutus seri jika created_at sama.
+        $riwayat = $barang->mutasi()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(10);
+
+        return response()->json($riwayat, 200);
+    }
+
     private function catat(Request $request, Barang $barang, array $data): MutasiStok
     {
         for ($percobaan = 1; ; $percobaan++) {

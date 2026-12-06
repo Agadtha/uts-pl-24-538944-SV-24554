@@ -15,4 +15,5 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('barang', BarangController::class);
     Route::post('/barang/{barang}/mutasi', [MutasiStokController::class, 'store']);
+    Route::get('/barang/{barang}/mutasi', [MutasiStokController::class, 'index']);
 });
