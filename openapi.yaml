@@ -1,0 +1,255 @@
+openapi: 3.0.3
+info:
+  title: Inventori Gudang - Mutasi Stok
+  version: 1.0.0
+  description: |
+    Mencatat barang masuk dan barang keluar beserta riwayatnya.
+
+    Setiap mutasi memiliki kode berbasis tanggal, dibuat server:
+    `IN-YYYYMMDD-NNN` untuk barang masuk dan `OUT-YYYYMMDD-NNN` untuk barang keluar.
+    Nomor urut (NNN) berjalan terpisah per tipe dan kembali ke 001 setiap hari
+    (zona waktu Asia/Jakarta).
+
+    Aturan bisnis stok keluar: satu permintaan tidak boleh melebihi 50% dari stok
+    saat ini, kecuali stok saat ini 10 atau kurang (boleh dikeluarkan seluruhnya).
+servers:
+  - url: http://localhost:8000/api
+    description: Backend langsung (docker compose)
+  - url: http://localhost:8080/api
+    description: Lewat frontend (nginx)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /barang/{barang}/mutasi:
+    parameters:
+      - name: barang
+        in: path
+        required: true
+        description: ID barang
+        schema:
+          type: integer
+          minimum: 1
+        example: 5
+
+    post:
+      tags: [Mutasi Stok]
+      summary: Catat barang masuk atau keluar
+      description: |
+        Mencatat satu mutasi dan memperbarui `barang.stok` dalam satu transaksi.
+        Tanggal dan nomor urut ditentukan server, bukan dari request.
+      operationId: createMutasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutasiRequest'
+            examples:
+              keluar:
+                summary: Barang keluar 30 unit
+                value:
+                  tipe: keluar
+                  jumlah: 30
+                  catatan: Pengiriman ke cabang
+              masuk:
+                summary: Barang masuk 20 unit
+                value:
+                  tipe: masuk
+                  jumlah: 20
+      responses:
+        '201':
+          description: Mutasi tercatat dan stok barang diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                    example: Mutasi stok berhasil dicatat.
+                  data:
+                    $ref: '#/components/schemas/Mutasi'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            Validasi gagal. Penyebabnya antara lain: `tipe` bukan `masuk` atau `keluar`,
+            `jumlah` bukan bilangan bulat di atas 0, atau stok keluar melebihi
+            50% stok saat ini (kecuali stok 10 atau kurang). Stok dan riwayat tidak berubah.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              examples:
+                melebihiBatas:
+                  summary: Stok 100, keluar 51
+                  value:
+                    message: Jumlah keluar melebihi 50% dari stok saat ini (maksimal 50).
+                    errors:
+                      jumlah:
+                        - Jumlah keluar melebihi 50% dari stok saat ini (maksimal 50).
+                jumlahNol:
+                  summary: Jumlah 0
+                  value:
+                    message: The jumlah field must be at least 1.
+                    errors:
+                      jumlah:
+                        - The jumlah field must be at least 1.
+
+    get:
+      tags: [Mutasi Stok]
+      summary: Riwayat mutasi sebuah barang
+      description: Daftar mutasi barang, terbaru lebih dulu, 10 data per halaman.
+      operationId: listMutasi
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Nomor halaman
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Riwayat mutasi (bisa kosong).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutasiPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token Sanctum dari `POST /api/login`.
+
+  schemas:
+    MutasiRequest:
+      type: object
+      required: [tipe, jumlah]
+      additionalProperties: false
+      properties:
+        tipe:
+          type: string
+          enum: [masuk, keluar]
+        jumlah:
+          type: integer
+          minimum: 1
+          description: Banyak unit yang masuk atau keluar.
+        catatan:
+          type: string
+          maxLength: 255
+          nullable: true
+
+    Mutasi:
+      type: object
+      required: [id, kode_mutasi, barang_id, user_id, tipe, jumlah, stok_sesudah, tanggal, created_at]
+      properties:
+        id:
+          type: integer
+          example: 17
+        kode_mutasi:
+          type: string
+          pattern: '^(IN|OUT)-[0-9]{8}-[0-9]{3,}$'
+          description: Dirakit dari tipe, tanggal, dan urutan. Tidak disimpan sebagai kolom.
+          example: OUT-20261205-001
+        barang_id:
+          type: integer
+          example: 5
+        user_id:
+          type: integer
+          description: Pengguna yang mencatat mutasi.
+          example: 1
+        tipe:
+          type: string
+          enum: [masuk, keluar]
+          example: keluar
+        jumlah:
+          type: integer
+          example: 30
+        stok_sesudah:
+          type: integer
+          description: Stok barang sesudah mutasi ini.
+          example: 70
+        tanggal:
+          type: string
+          format: date
+          example: '2026-12-05'
+        catatan:
+          type: string
+          nullable: true
+          example: Pengiriman ke cabang
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-05T10:00:00+07:00'
+
+    MutasiPage:
+      type: object
+      required: [current_page, data, per_page, total, last_page]
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mutasi'
+        per_page:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 2
+        last_page:
+          type: integer
+          example: 1
+
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+  responses:
+    Unauthenticated:
+      description: Token tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Unauthenticated.
+    NotFound:
+      description: Barang dengan ID tersebut tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Data tidak ditemukan.

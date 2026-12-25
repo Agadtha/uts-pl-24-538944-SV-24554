@@ -1,9 +1,16 @@
 name: inventori-gudang
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *default-logging
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-gudang}
       MYSQL_USER: ${DB_USERNAME:-gudang_user}
@@ -21,6 +28,7 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       db:
         condition: service_healthy
@@ -29,10 +37,12 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?Isi APP_KEY di file .env (php artisan key:generate --show)}
+      APP_TIMEZONE: Asia/Jakarta
       APP_URL: http://localhost:8080
-      LOG_CHANNEL: stderr
+      LOG_CHANNEL: stdout
+      LOG_LEVEL: info
       DB_CONNECTION: mysql
-      DB_HOST: db                      # nama service basis data
+      DB_HOST: db
       DB_PORT: "3306"
       DB_DATABASE: ${DB_DATABASE:-gudang}
       DB_USERNAME: ${DB_USERNAME:-gudang_user}
@@ -40,15 +50,13 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
-      RUN_SEEDER: ${RUN_SEEDER:-true}
-      PHP_CLI_SERVER_WORKERS: "4"
-    ports:
-      - "8000:8000"                    # untuk uji lewat Postman
+      RUN_SEEDER: ${RUN_SEEDER:-false}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8000/up || exit 1"]
-      interval: 5s
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
       timeout: 5s
-      retries: 20
+      retries: 3
       start_period: 30s
 
   frontend:
@@ -57,14 +65,15 @@ services:
       args:
         VITE_API_BASE_URL: /api
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       backend:
         condition: service_healthy
     environment:
-      BACKEND_HOST: backend            # nama service backend
+      BACKEND_HOST: backend
       BACKEND_PORT: "8000"
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   db_data:

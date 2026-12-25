@@ -1,35 +1,32 @@
-# Versi dasar dipatok (bukan latest)
-FROM php:8.3-cli-alpine3.20
+FROM dunglas/frankenphp:1.4-php8.3-alpine AS base
+RUN apk upgrade --no-cache \
+ && install-php-extensions pdo_mysql intl
 
+FROM base AS vendor
 ENV COMPOSER_ALLOW_SUPERUSER=1
-
-# unzip dibutuhkan composer untuk mengekstrak paket; pdo_mysql untuk koneksi MySQL
-RUN apk add --no-cache unzip \
- && docker-php-ext-install pdo_mysql
-
+RUN apk add --no-cache unzip
 COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
-
 WORKDIR /var/www/html
-
-# Lapisan dependensi: hanya composer.json + composer.lock, supaya cache tetap dipakai
-# selama dependensi tidak berubah (kode aplikasi disalin SETELAH ini)
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --no-autoloader
-
-# Kode aplikasi
 COPY . .
-
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
- && chmod +x /usr/local/bin/docker-entrypoint.sh \
- && composer dump-autoload --optimize --no-dev --no-scripts \
+RUN composer dump-autoload --optimize --no-dev --no-scripts \
  && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
- && touch database/database.sqlite \
- && chown -R www-data:www-data storage bootstrap/cache database
+ && mkdir /writable \
+ && mv storage /writable/storage \
+ && mv bootstrap/cache /writable/cache
 
-# Tidak ada .env, APP_KEY, atau password di dalam image.
-# Semua nilai diberikan saat container dijalankan (lihat docker-compose.yml).
+FROM base
+WORKDIR /var/www/html
+COPY --from=vendor /var/www/html ./
+COPY --from=vendor --chown=www-data:www-data /writable/storage ./storage
+COPY --from=vendor --chown=www-data:www-data /writable/cache ./bootstrap/cache
+COPY Caddyfile /etc/frankenphp/Caddyfile
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+ && mkdir -p /data/caddy /config/caddy \
+ && chown -R www-data:www-data /data /config
 USER www-data
 EXPOSE 8000
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile", "--adapter", "caddyfile"]
