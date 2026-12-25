@@ -52,8 +52,6 @@ services:
       QUEUE_CONNECTION: sync
       RUN_SEEDER: ${RUN_SEEDER:-false}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
-    ports:
-      - "8000:8000"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8000/health || exit 1"]
       interval: 10s
