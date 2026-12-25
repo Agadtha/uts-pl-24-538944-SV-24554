@@ -50,7 +50,8 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
-      RUN_SEEDER: ${RUN_SEEDER:-true}
+      RUN_SEEDER: ${RUN_SEEDER:-false}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
     ports:
       - "8000:8000"
     healthcheck:
@@ -74,7 +75,7 @@ services:
       BACKEND_HOST: backend
       BACKEND_PORT: "8000"
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   db_data:
