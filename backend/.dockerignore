@@ -10,3 +10,9 @@ storage/framework/views/*.php
 storage/framework/cache/data/*
 database/*.sqlite
 .phpunit.result.cache
+.github
+tests
+phpunit.xml
+postman
+*.pem
+*.key

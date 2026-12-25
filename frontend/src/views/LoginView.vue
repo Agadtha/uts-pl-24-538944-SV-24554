@@ -16,7 +16,7 @@ async function submit() {
   message.value = ''
   try {
     const { data } = await http.post('/login', form.value)
-    auth.set(data.token, data.user) 
+    auth.set(data.token, data.user) // token disimpan, dipakai interceptor axios
     router.push({ name: 'barang' })
   } catch (e) {
     if (e.response?.status === 422) {

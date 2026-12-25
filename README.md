@@ -21,13 +21,14 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Buka http://localhost:8080 dan login dengan `admin@example.com` / `password123`.
+Buka http://localhost:8080 dan login dengan `admin@example.com` dan `SEED_ADMIN_PASSWORD` dari `.env`
+(isi juga `RUN_SEEDER=true` saat pertama kali).
 
 - Frontend (Nginx) di port 8080 meneruskan `/api` ke service `backend` lewat jaringan Compose.
 - Backend terhubung ke MySQL lewat nama service `db`.
 - Data MySQL tersimpan di named volume `db_data`, jadi aman setelah `docker compose down`
   lalu `docker compose up -d`. Jangan pakai `docker compose down -v` karena akan menghapus volume.
-- API juga bisa diuji langsung (Postman) di http://localhost:8000/api.
+- API juga bisa diuji langsung (Postman) di http://localhost:8080/api.
 
 Perintah berguna: `docker compose logs -f backend`, `docker compose down`.
 

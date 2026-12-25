@@ -19,7 +19,7 @@ cp .env.example .env     # ubah VITE_API_BASE_URL jika alamat API berbeda
 npm run dev
 ```
 
-Buka http://localhost:5173 dan login dengan `admin@example.com` / `password123`.
+Buka http://localhost:5173 dan login dengan `admin@example.com` dan password `SEED_ADMIN_PASSWORD` milikmu.
 
 ## Konfigurasi
 
